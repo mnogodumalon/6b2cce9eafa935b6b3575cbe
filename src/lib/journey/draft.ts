@@ -7,6 +7,9 @@
  * mode, quota, or a blocked API must never break the wizard.
  */
 export const DRAFT_CLEARED_EVENT = 'journey-draft-cleared';
+/** A journey was given up or starts over („Verwerfen“, „Weitere anlegen“): everybody who keeps state of it —
+ *  the plan runner's sent steps, the flow hook's targets and list entries — forgets it. `detail` is the draft key. */
+export const JOURNEY_RESET_EVENT = 'journey-reset';
 
 export interface JourneyDraft {
   step: number;

@@ -43,11 +43,11 @@ export interface IntentLink {
 
 export const INTENTS: IntentLink[] = [
   // <custom:intents>
-  { path: '/intents/buchung-anlegen', label: { de: 'Buchung anlegen', en: 'Create booking' }, icon: IconCalendarPlus, description: 'Kunde und Gerät wählen, Zeitraum festlegen und Buchung als angefragt erfassen' },
-  { path: '/intents/buchung-bestaetigen', label: { de: 'Buchung bestätigen', en: 'Confirm booking' }, icon: IconCircleCheck, description: 'Eine angefragte Buchung bestätigen oder stornieren' },
-  { path: '/intents/geraet-ausgeben', label: { de: 'Gerät ausgeben', en: 'Hand out device' }, icon: IconTruckDelivery, description: 'Bei Abholung die bestätigte Buchung auf abgeholt setzen' },
-  { path: '/intents/rueckgabe-erfassen', label: { de: 'Rückgabe erfassen', en: 'Record return' }, icon: IconTruckReturn, description: 'Rückgabe mit Zustand, Schäden, Foto und Nachzahlung erfassen' },
-  { path: '/intents/wartung-eintragen', label: { de: 'Wartung eintragen', en: 'Log maintenance' }, icon: IconTool, description: 'Wartung zu einem Gerät mit Art, Kosten und nächstem Termin erfassen' },
+  { path: '/intents/buchung-anlegen', label: { de: 'Buchung anlegen', en: 'Create booking' }, icon: IconCalendarPlus, description: { de: 'Kunde und Gerät wählen, Zeitraum festlegen und Buchung als angefragt erfassen', en: 'Select customer and equipment, set rental period, and record booking as requested' } },
+  { path: '/intents/buchung-bestaetigen', label: { de: 'Buchung bestätigen', en: 'Confirm booking' }, icon: IconCircleCheck, description: { de: 'Eine angefragte Buchung bestätigen oder stornieren', en: 'Confirm or cancel a requested booking' } },
+  { path: '/intents/geraet-ausgeben', label: { de: 'Gerät ausgeben', en: 'Hand out device' }, icon: IconTruckDelivery, description: { de: 'Bei Abholung die bestätigte Buchung auf abgeholt setzen', en: 'Set the confirmed booking to picked up at pickup' } },
+  { path: '/intents/rueckgabe-erfassen', label: { de: 'Rückgabe erfassen', en: 'Record return' }, icon: IconTruckReturn, description: { de: 'Rückgabe mit Zustand, Schäden, Foto und Nachzahlung erfassen', en: 'Record return with condition, damage, photo, and additional payment' } },
+  { path: '/intents/wartung-eintragen', label: { de: 'Wartung eintragen', en: 'Log maintenance' }, icon: IconTool, description: { de: 'Wartung zu einem Gerät mit Art, Kosten und nächstem Termin erfassen', en: 'Record maintenance for equipment with type, cost, and next due date' } },
   // </custom:intents>
 ];
 
@@ -67,5 +67,5 @@ export const INTENTS_PENDING = false;
  * pulsing "werden erstellt …" in every deployed Phase-1 bundle forever — no
  * code path redeploys Phase 1 without the flag (live 03.09.2026).
  */
-export const INTENTS_PENDING_SINCE: string | null = '2026-12-24T07:51:16+00:00';
+export const INTENTS_PENDING_SINCE: string | null = null;
 export const PENDING_MAX_MINUTES = 30;

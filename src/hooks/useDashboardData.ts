@@ -17,9 +17,9 @@ import { t } from '@/i18n';
 export type DashboardEntity = 'geraete' | 'kunden' | 'buchungen' | 'rueckgaben' | 'wartungen';
 
 /** Silent re-read interval from the plan (generated): visitors or tools add records. */
-const LIVE_MS = 0;
+const LIVE_MS = 15000;
 /** The lists a tick re-reads — ONE request each; the rest waits for an event or the tab's return. */
-const LIVE_ENTITIES: string[] = [];
+const LIVE_ENTITIES: string[] = ["buchungen", "kunden"];
 /** Marks a list the tick skipped: its rows and its forbidden state stay as they are. */
 const SKIP = Symbol('skip');
 

@@ -1,4 +1,74 @@
 {
   "version": 1,
-  "pages": []
+  "pages": [
+    {
+      "slug": "mietanfrage",
+      "component": "Mietanfrage",
+      "title": "Mietanfrage",
+      "endpoints": [
+        {
+          "entity": "geraete",
+          "op": "list",
+          "fields": [
+            "bezeichnung",
+            "kategorie",
+            "foto",
+            "tagespreis",
+            "zustand"
+          ],
+          "scope": "r.v_zustand == 'einsatzbereit'",
+          "scope_description": "Zustand ist „Einsatzbereit“",
+          "max_records": 200
+        },
+        {
+          "entity": "buchungen",
+          "op": "list",
+          "fields": [
+            "geraet",
+            "von",
+            "bis",
+            "status"
+          ],
+          "scope": "r.v_status not in ['storniert', 'zurueckgegeben']",
+          "scope_description": "Status ist keines von „Storniert“, „Zurückgegeben“",
+          "max_records": 500
+        },
+        {
+          "entity": "buchungen",
+          "op": "create",
+          "fields": [
+            "bis",
+            "von",
+            "kunde",
+            "geraet"
+          ],
+          "preset_fields": {
+            "status": "angefragt"
+          },
+          "main": true,
+          "typed": [
+            "bis",
+            "von"
+          ]
+        },
+        {
+          "entity": "kunden",
+          "op": "create",
+          "fields": [
+            "email",
+            "firma",
+            "telefon",
+            "ansprechpartner_vorname",
+            "ansprechpartner_nachname"
+          ],
+          "typed": [
+            "email",
+            "telefon",
+            "ansprechpartner_vorname",
+            "ansprechpartner_nachname"
+          ]
+        }
+      ]
+    }
+  ]
 }

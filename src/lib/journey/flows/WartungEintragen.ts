@@ -1,7 +1,7 @@
 /**
  * useWartungEintragenFlow — the plumbing of the flow « Wartung eintragen », generated from the plan.
  *
- * Writes `wartungen`: asks `geraet`, `datum`, `art`, `kosten`, `naechster_termin`.
+ * Writes `wartungen`: asks `art`, `datum`, `geraet`, `kosten`, `naechster_termin`.
 Changes `geraete` (only when the person fills it): the record to change is picked (`flow.pick('geraete')`), the form is prefilled with its values; asks `zustand`.
  * The hook OWNS: the form(s) with exactly these fields and the plan's required
  * ingredients, one record search per picked field (columns and filter from
@@ -17,14 +17,14 @@ Changes `geraete` (only when the person fills it): the record to change is picke
  *   messages  the sentence for an empty required field, per field
  *
  *   const flow = useWartungEintragenFlow({
- *     steps: { geraete: 1, geraet: 2, datum: 3, art: 3, kosten: 3, naechster_termin: 3, zustand: 3 },
+ *     steps: { geraete: 1, geraet: 2, art: 3, datum: 3, kosten: 3, naechster_termin: 3, zustand: 3 },
  *     items: { geraet: r => ({ id: r.id, title: fieldText(r, 'bezeichnung') }) },
  *   });
  *   <IntentWizardShell forms={flow.forms} draftKey={flow.draftKey} …>
  *     <EntitySelectStep {...flow.picks.geraet.select} {...flow.pick('geraet')} />
  *     // the record this flow changes: <EntitySelectStep {...flow.picks.geraete.select} {...flow.pick('geraete')} />
- *     <Bound form={flow.forms.wartungen} name="datum" />
  *     <Bound form={flow.forms.wartungen} name="art" />
+ *     <Bound form={flow.forms.wartungen} name="datum" />
  *     <Bound form={flow.forms.wartungen} name="kosten" />
  *     <Bound form={flow.forms.wartungen} name="naechster_termin" />
  *     <Bound form={flow.forms.geraete} name="zustand" />
@@ -35,7 +35,7 @@ Changes `geraete` (only when the person fills it): the record to change is picke
  */
 import { replaceRoute, routeHash } from '@/lib/host';
 import { useEffect, useRef, useState } from 'react';
-import { readJourneyExtra, writeJourneyExtra } from '@/lib/journey/draft';
+import { JOURNEY_RESET_EVENT, readJourneyExtra, writeJourneyExtra } from '@/lib/journey/draft';
 import { DOOR_PARENTS, nounOne } from '@/config/plan';
 import { syncDoorsAfterWrite } from '@/lib/publicDoors';
 import {
@@ -71,7 +71,8 @@ export interface WartungEintragenFlowOptions {
     geraete?: (record: JourneyRecord, ctx: RefContext) => SelectItemLike;
   };
   /** A page-side narrowing per pick, on top of the plan's filter (J-3): the
-   *  questions of the picked event, the open ones — `r => fieldRef(r, 'veranstaltung') === eventId`. */
+   *  questions of the picked event, the open ones — `r => fieldRef(r, 'veranstaltung') === eventId`.
+   *  It may read the page's state: the loaded records are narrowed again on every render. */
   where?: {
     geraet?: (record: JourneyRecord) => boolean;
     geraete?: (record: JourneyRecord) => boolean;
@@ -131,10 +132,10 @@ export function useWartungEintragenFlow(options: WartungEintragenFlowOptions = {
   const steps = { ...DEFAULT_STEPS, ...(options.steps ?? {}) } as Record<string, number>;
   const [geraeteTargetId, setGeraeteTargetId] = useState<string | null>(null);
   const wartungen = useStepForm('wartungen', {
-    fields: ["geraet", "datum", "art", "kosten", "naechster_termin"],
-    steps: only(steps, ["geraet", "datum", "art", "kosten", "naechster_termin"]) as Record<string, number>,
-    initial: only(options.initial as FormValues | undefined, ["geraet", "datum", "art", "kosten", "naechster_termin"]),
-    messages: only(options.messages as Record<string, string> | undefined, ["geraet", "datum", "art", "kosten", "naechster_termin"]),
+    fields: ["art", "datum", "geraet", "kosten", "naechster_termin"],
+    steps: only(steps, ["art", "datum", "geraet", "kosten", "naechster_termin"]) as Record<string, number>,
+    initial: only(options.initial as FormValues | undefined, ["art", "datum", "geraet", "kosten", "naechster_termin"]),
+    messages: only(options.messages as Record<string, string> | undefined, ["art", "datum", "geraet", "kosten", "naechster_termin"]),
   });
   const geraete = useStepForm('geraete', {
     fields: ["zustand"],
@@ -241,8 +242,8 @@ export function useWartungEintragenFlow(options: WartungEintragenFlowOptions = {
       if (kind === 'bool') return raw === 'true' || raw === '1' || raw === 'ja';
       return raw;
     };
-    { const v = linkedParams.get('datum'); if (v !== null && isEmptyValue(wartungen.get('datum'))) (wartungen.set as (k: string, v: unknown) => void)('datum', coerce(wartungen, 'datum', v)); }
     { const v = linkedParams.get('art'); if (v !== null && isEmptyValue(wartungen.get('art'))) (wartungen.set as (k: string, v: unknown) => void)('art', coerce(wartungen, 'art', v)); }
+    { const v = linkedParams.get('datum'); if (v !== null && isEmptyValue(wartungen.get('datum'))) (wartungen.set as (k: string, v: unknown) => void)('datum', coerce(wartungen, 'datum', v)); }
     { const v = linkedParams.get('kosten'); if (v !== null && isEmptyValue(wartungen.get('kosten'))) (wartungen.set as (k: string, v: unknown) => void)('kosten', coerce(wartungen, 'kosten', v)); }
     { const v = linkedParams.get('naechster_termin'); if (v !== null && isEmptyValue(wartungen.get('naechster_termin'))) (wartungen.set as (k: string, v: unknown) => void)('naechster_termin', coerce(wartungen, 'naechster_termin', v)); }
     { const v = linkedParams.get('zustand'); if (v !== null && isEmptyValue(geraete.get('zustand'))) (geraete.set as (k: string, v: unknown) => void)('zustand', coerce(geraete, 'zustand', v)); }
@@ -330,7 +331,19 @@ export function useWartungEintragenFlow(options: WartungEintragenFlowOptions = {
   /** Validate every field the wizard asks in step `n` — for StepNav.onNext. */
   const validateStep = (n: number): boolean =>
     formList.every(f => f.validate(f.keys.filter(k => steps[k] === n)))    && Object.entries(targets).every(([k, t]) => steps[k] !== n || !!t.selectedId);
-  const reset = () => { submit.reset(); formList.forEach(f => f.reset()); setGeraeteTargetId(null); writeJourneyExtra('wartung-eintragen', 'target:geraete', null); mirrorRecordParam(null); };
+  // What this hook keeps of ONE journey besides the forms: the records it changes, the list entries.
+  // It ends with the journey — on `reset()`, on „Verwerfen“ in the shell, on „Weitere anlegen“ on the
+  // success card (the runner tells: JOURNEY_RESET_EVENT). Left behind, the next run changed the record
+  // of the last one (24.12.2026).
+  const forgetOwn = () => { setGeraeteTargetId(null); writeJourneyExtra('wartung-eintragen', 'target:geraete', null); mirrorRecordParam(null); };
+  const forgetOwnRef = useRef(forgetOwn);
+  forgetOwnRef.current = forgetOwn;
+  useEffect(() => {
+    const heard = (e: Event) => { if ((e as CustomEvent<string | null>).detail === 'wartung-eintragen') forgetOwnRef.current(); };
+    window.addEventListener(JOURNEY_RESET_EVENT, heard);
+    return () => window.removeEventListener(JOURNEY_RESET_EVENT, heard);
+  }, []);
+  const reset = () => { formList.forEach(f => f.reset()); submit.reset(); };
 
   return {
     slug: 'wartung-eintragen' as const,

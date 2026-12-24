@@ -52,6 +52,9 @@ const ZOOM_CONTROL_CLASSES = [
   '[&_.leaflet-bar_a.leaflet-disabled]:!text-muted-foreground/40',
 ].join(' ');
 
+/** Two points closer than this (about 5 m) are the same place — for following the props and for reporting a move. */
+const GEO_SAME = 0.00005;
+
 export function GeoMapPicker({ lat, lng, onChange, readOnly }: GeoMapPickerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
@@ -88,9 +91,15 @@ export function GeoMapPicker({ lat, lng, onChange, readOnly }: GeoMapPickerProps
     }).addTo(map);
 
     if (!readOnly) {
+      // Only a move that leaves the given point is a CHANGE. The map also ends a move when it is laid
+      // out (invalidateSize) and when it follows its own props (setView below): reported, those made
+      // the form dirty on opening and resolved the stored address again (production, 24.12.2026 —
+      // „Speichern“ active without a change, another address text than the record's).
       map.on('moveend', () => {
         const c = map.getCenter();
-        propsRef.current.onChange?.(c.lat, c.lng);
+        const at = propsRef.current;
+        if (Math.abs(c.lat - at.lat) <= GEO_SAME && Math.abs(c.lng - at.lng) <= GEO_SAME) return;
+        at.onChange?.(c.lat, c.lng);
       });
     }
 
@@ -104,7 +113,7 @@ export function GeoMapPicker({ lat, lng, onChange, readOnly }: GeoMapPickerProps
     const map = mapRef.current;
     if (!map) return;
     const c = map.getCenter();
-    if (Math.abs(c.lat - lat) > 0.00005 || Math.abs(c.lng - lng) > 0.00005) {
+    if (Math.abs(c.lat - lat) > GEO_SAME || Math.abs(c.lng - lng) > GEO_SAME) {
       map.setView([lat, lng], map.getZoom(), { animate: true });
     }
   }, [lat, lng]);

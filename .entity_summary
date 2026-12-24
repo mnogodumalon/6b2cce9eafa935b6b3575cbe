@@ -56,10 +56,10 @@ createRecordUrl from the service. Note the lowercase `l` in the service path.
   ◈ kategorie → choice (4 options, ChoiceGroup) · zustand → choice (3 options, ChoiceGroup)
   ⚙ getGeraete() · getGeraeteEntry(id) · createGeraeteEntry(fields) · updateGeraeteEntry(id, fields) · deleteGeraeteEntry(id) · queryGeraete({ filter, orderby, limit, offset, fields }) · countGeraete(filter?)
 - Kunden (kunden): firma!^[string/text], ansprechpartner_vorname!^[string/text] "Vorname Ansprechpartner", ansprechpartner_nachname!^[string/text] "Nachname Ansprechpartner", email^[string/email] "E-Mail", telefon^[string/tel], strasse[string/text], hausnummer[string/text], plz[string/text] "Postleitzahl", ort[string/text]
-  ≡ 3 records at build time
+  ≡ 5 records at build time
   ⚙ getKunden() · getKundenEntry(id) · createKundenEntry(fields) · updateKundenEntry(id, fields) · deleteKundenEntry(id) · queryKunden({ filter, orderby, limit, offset, fields }) · countKunden(filter?)
 - Buchungen (buchungen): kunde!^[applookup/select], geraet!^[applookup/select], von!^[date/date], bis!^[date/date], status!^[lookup/select: angefragt|bestaetigt|abgeholt|zurueckgegeben|storniert], gesamtpreis[number], lieferung[bool]
-  ≡ 4 records at build time
+  ≡ 6 records at build time
   ◈ von+bis → range candidate — YOU decide in .intents-staging/occupancy.json whether it is a stay, which applookup is the booked resource, which status keys do not occupy (AvailabilityRangePicker, form.range; blocked = occupancyFor()) · status → choice (5 options, ChoiceGroup) · kunde → record (kunden, EntitySelectStep) · geraet → record (geraete, EntitySelectStep)
   ⚙ getBuchungen() · getBuchungenEntry(id) · createBuchungenEntry(fields) · updateBuchungenEntry(id, fields) · deleteBuchungenEntry(id) · queryBuchungen({ filter, orderby, limit, offset, fields }) · countBuchungen(filter?)
   ✚ EnrichedBuchungen adds ONLY kundeName, geraetName — via enrichBuchungen(buchungen, { kundenMap, geraeteMap }), all maps required
@@ -72,7 +72,7 @@ createRecordUrl from the service. Note the lowercase `l` in the service path.
   ✚ EnrichedRueckgaben adds ONLY buchungName — via enrichRueckgaben(rueckgaben, { buchungenMap }), all maps required
   → buchung links to app_id 6b2cce852addeb98bffd3926
 - Wartungen (wartungen): geraet!^[applookup/select], datum!^[date/date], art!^[string/text] "Art der Wartung", kosten^[number], naechster_termin^[date/date]
-  ≡ 4 records at build time
+  ≡ 5 records at build time
   ◈ geraet → record (geraete, EntitySelectStep)
   ⚙ getWartungen() · getWartungenEntry(id) · createWartungenEntry(fields) · updateWartungenEntry(id, fields) · deleteWartungenEntry(id) · queryWartungen({ filter, orderby, limit, offset, fields }) · countWartungen(filter?)
   ✚ EnrichedWartungen adds ONLY geraetName — via enrichWartungen(wartungen, { geraeteMap }), all maps required

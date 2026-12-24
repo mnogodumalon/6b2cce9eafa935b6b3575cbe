@@ -82,7 +82,7 @@ const quoteLines = (re, max = 6) => {
 
 // 1b. EF-58: one winner, the public page's rule. The overview marked „Meiste Ja“ by its own
 // Math.max — at 1 yes/0 maybe against 1 yes/1 maybe it named another date than the public page.
-if (false) {
+if (true) {
   for (const mm of code.matchAll(/\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:useMemo\(\s*\(\)\s*=>\s*)?Math\.max\(/g)) {
     const cmp = new RegExp(`(?:===?\\s*${mm[1].replace(/\$/g, '\\$')}\\b|\\b${mm[1].replace(/\$/g, '\\$')}\\s*===?)`);
     if (cmp.test(code)) {
@@ -814,7 +814,7 @@ if (gridIdx >= 0) {
   // 27c. 26.11.2026: the plan's public pages have BOUND components (widgets/JoinQr) — a hand-named
   // entity or slug is how a QR asked for a page that has no link to that entity. A warning: an
   // overview written before the bound components must not block its next change.
-  const JOIN_PAGES = [];
+  const JOIN_PAGES = [{"component": "MietanfrageQr", "hook": "useMietanfrageLink", "slug": "mietanfrage", "entity": null}];
   if (JOIN_PAGES.length) {
     const byHand = [];
     for (const file of files) {

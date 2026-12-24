@@ -1,7 +1,7 @@
 /**
  * useRueckgabeErfassenFlow — the plumbing of the flow « Rückgabe erfassen », generated from the plan.
  *
- * Writes `rueckgaben`: asks `buchung`, `rueckgabedatum`, `zustand`, `schaeden`, `foto`, `nachzahlung`.
+ * Writes `rueckgaben`: asks `foto`, `buchung`, `zustand`, `schaeden`, `nachzahlung`, `rueckgabedatum`.
 Changes `buchungen`: the record to change is picked (`flow.pick('buchungen')`), the form is prefilled with its values; ; sets `status` itself.
 Changes `geraete`: the record to change is picked (`flow.pick('geraete')`), the form is prefilled with its values; asks `zustand`.
  * The hook OWNS: the form(s) with exactly these fields and the plan's required
@@ -18,18 +18,18 @@ Changes `geraete`: the record to change is picked (`flow.pick('geraete')`), the 
  *   messages  the sentence for an empty required field, per field
  *
  *   const flow = useRueckgabeErfassenFlow({
- *     steps: { buchungen: 1, geraete: 2, buchung: 3, rueckgabedatum: 4, zustand: 4, schaeden: 4, foto: 4, nachzahlung: 4 },
+ *     steps: { buchungen: 1, geraete: 2, buchung: 3, foto: 4, zustand: 4, schaeden: 4, nachzahlung: 4, rueckgabedatum: 4 },
  *     items: { buchung: r => ({ id: r.id, title: fieldText(r, 'name') }) },
  *   });
  *   <IntentWizardShell forms={flow.forms} draftKey={flow.draftKey} …>
  *     <EntitySelectStep {...flow.picks.buchung.select} {...flow.pick('buchung')} />
  *     // the record this flow changes: <EntitySelectStep {...flow.picks.buchungen.select} {...flow.pick('buchungen')} />
  *     // the record this flow changes: <EntitySelectStep {...flow.picks.geraete.select} {...flow.pick('geraete')} />
- *     <Bound form={flow.forms.rueckgaben} name="rueckgabedatum" />
+ *     <Bound form={flow.forms.rueckgaben} name="foto" />
  *     <Bound form={flow.forms.rueckgaben} name="zustand" />
  *     <Bound form={flow.forms.rueckgaben} name="schaeden" />
- *     <Bound form={flow.forms.rueckgaben} name="foto" />
  *     <Bound form={flow.forms.rueckgaben} name="nachzahlung" />
+ *     <Bound form={flow.forms.rueckgaben} name="rueckgabedatum" />
  *     <Bound form={flow.forms.geraete} name="zustand" />
  *     <StepNav onNext={() => flow.validateStep(n)} />
  *     {!flow.submit.done && <SummaryStep forms={flow.formList} submit={flow.submit} />}
@@ -38,7 +38,7 @@ Changes `geraete`: the record to change is picked (`flow.pick('geraete')`), the 
  */
 import { replaceRoute, routeHash } from '@/lib/host';
 import { useEffect, useRef, useState } from 'react';
-import { readJourneyExtra, writeJourneyExtra } from '@/lib/journey/draft';
+import { JOURNEY_RESET_EVENT, readJourneyExtra, writeJourneyExtra } from '@/lib/journey/draft';
 import { DOOR_PARENTS, nounOne } from '@/config/plan';
 import { syncDoorsAfterWrite } from '@/lib/publicDoors';
 import {
@@ -76,7 +76,8 @@ export interface RueckgabeErfassenFlowOptions {
     geraete?: (record: JourneyRecord, ctx: RefContext) => SelectItemLike;
   };
   /** A page-side narrowing per pick, on top of the plan's filter (J-3): the
-   *  questions of the picked event, the open ones — `r => fieldRef(r, 'veranstaltung') === eventId`. */
+   *  questions of the picked event, the open ones — `r => fieldRef(r, 'veranstaltung') === eventId`.
+   *  It may read the page's state: the loaded records are narrowed again on every render. */
   where?: {
     buchung?: (record: JourneyRecord) => boolean;
     buchungen?: (record: JourneyRecord) => boolean;
@@ -145,10 +146,10 @@ export function useRueckgabeErfassenFlow(options: RueckgabeErfassenFlowOptions =
   const [buchungenTargetId, setBuchungenTargetId] = useState<string | null>(null);
   const [geraeteTargetId, setGeraeteTargetId] = useState<string | null>(null);
   const rueckgaben = useStepForm('rueckgaben', {
-    fields: ["buchung", "rueckgabedatum", "zustand", "schaeden", "foto", "nachzahlung"],
-    steps: only(steps, ["buchung", "rueckgabedatum", "zustand", "schaeden", "foto", "nachzahlung"]) as Record<string, number>,
-    initial: only(options.initial as FormValues | undefined, ["buchung", "rueckgabedatum", "zustand", "schaeden", "foto", "nachzahlung"]),
-    messages: only(options.messages as Record<string, string> | undefined, ["buchung", "rueckgabedatum", "zustand", "schaeden", "foto", "nachzahlung"]),
+    fields: ["foto", "buchung", "zustand", "schaeden", "nachzahlung", "rueckgabedatum"],
+    steps: only(steps, ["foto", "buchung", "zustand", "schaeden", "nachzahlung", "rueckgabedatum"]) as Record<string, number>,
+    initial: only(options.initial as FormValues | undefined, ["foto", "buchung", "zustand", "schaeden", "nachzahlung", "rueckgabedatum"]),
+    messages: only(options.messages as Record<string, string> | undefined, ["foto", "buchung", "zustand", "schaeden", "nachzahlung", "rueckgabedatum"]),
   });
   const buchungen = useStepForm('buchungen', {
     fields: [],
@@ -274,11 +275,11 @@ export function useRueckgabeErfassenFlow(options: RueckgabeErfassenFlowOptions =
       if (kind === 'bool') return raw === 'true' || raw === '1' || raw === 'ja';
       return raw;
     };
-    { const v = linkedParams.get('rueckgabedatum'); if (v !== null && isEmptyValue(rueckgaben.get('rueckgabedatum'))) (rueckgaben.set as (k: string, v: unknown) => void)('rueckgabedatum', coerce(rueckgaben, 'rueckgabedatum', v)); }
+    { const v = linkedParams.get('foto'); if (v !== null && isEmptyValue(rueckgaben.get('foto'))) (rueckgaben.set as (k: string, v: unknown) => void)('foto', coerce(rueckgaben, 'foto', v)); }
     { const v = linkedParams.get('zustand'); if (v !== null && isEmptyValue(rueckgaben.get('zustand'))) (rueckgaben.set as (k: string, v: unknown) => void)('zustand', coerce(rueckgaben, 'zustand', v)); }
     { const v = linkedParams.get('schaeden'); if (v !== null && isEmptyValue(rueckgaben.get('schaeden'))) (rueckgaben.set as (k: string, v: unknown) => void)('schaeden', coerce(rueckgaben, 'schaeden', v)); }
-    { const v = linkedParams.get('foto'); if (v !== null && isEmptyValue(rueckgaben.get('foto'))) (rueckgaben.set as (k: string, v: unknown) => void)('foto', coerce(rueckgaben, 'foto', v)); }
     { const v = linkedParams.get('nachzahlung'); if (v !== null && isEmptyValue(rueckgaben.get('nachzahlung'))) (rueckgaben.set as (k: string, v: unknown) => void)('nachzahlung', coerce(rueckgaben, 'nachzahlung', v)); }
+    { const v = linkedParams.get('rueckgabedatum'); if (v !== null && isEmptyValue(rueckgaben.get('rueckgabedatum'))) (rueckgaben.set as (k: string, v: unknown) => void)('rueckgabedatum', coerce(rueckgaben, 'rueckgabedatum', v)); }
     { const v = linkedParams.get('zustand'); if (v !== null && isEmptyValue(geraete.get('zustand'))) (geraete.set as (k: string, v: unknown) => void)('zustand', coerce(geraete, 'zustand', v)); }
     {
       const cur = forms.rueckgaben.get('buchung');
@@ -346,6 +347,21 @@ export function useRueckgabeErfassenFlow(options: RueckgabeErfassenFlowOptions =
     return () => { on = false; reportReadFailure('rueckgabe-erfassen:linked', null); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per link
   }, [linkedId]);
+  // EVERY record this flow changes comes back with a resumed draft, not only the first: the plan
+  // step of `geraete` had no id after a reload, and the run stopped behind two writes (24.12.2026)
+  const [savedGeraeteId] = useState(() => readJourneyExtra<string>('rueckgabe-erfassen', 'target:geraete'));
+  useEffect(() => {
+    if (!savedGeraeteId) return;
+    let on = true;
+    void servicePort.get('geraete', savedGeraeteId).then(rec => {
+      if (!on || !rec) return;
+      reportReadFailure('rueckgabe-erfassen:target:geraete', null);
+      picks.geraete.adopt(rec);
+      setGeraeteTargetId(rec.id);
+    }).catch(() => { if (on) reportReadFailure('rueckgabe-erfassen:target:geraete', 'geraete'); });
+    return () => { on = false; reportReadFailure('rueckgabe-erfassen:target:geraete', null); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount
+  }, [savedGeraeteId]);
   /** Props for a single-record pick step: {...flow.picks.x.select} {...flow.pick('x')} */
   const pick = (field: RueckgabeErfassenFieldKey) => {
     if (field in targets) {
@@ -375,7 +391,19 @@ export function useRueckgabeErfassenFlow(options: RueckgabeErfassenFlowOptions =
   /** Validate every field the wizard asks in step `n` — for StepNav.onNext. */
   const validateStep = (n: number): boolean =>
     formList.every(f => f.validate(f.keys.filter(k => steps[k] === n)))    && Object.entries(targets).every(([k, t]) => steps[k] !== n || !!t.selectedId);
-  const reset = () => { submit.reset(); formList.forEach(f => f.reset()); setBuchungenTargetId(null); writeJourneyExtra('rueckgabe-erfassen', 'target:buchungen', null); setGeraeteTargetId(null); writeJourneyExtra('rueckgabe-erfassen', 'target:geraete', null); mirrorRecordParam(null); };
+  // What this hook keeps of ONE journey besides the forms: the records it changes, the list entries.
+  // It ends with the journey — on `reset()`, on „Verwerfen“ in the shell, on „Weitere anlegen“ on the
+  // success card (the runner tells: JOURNEY_RESET_EVENT). Left behind, the next run changed the record
+  // of the last one (24.12.2026).
+  const forgetOwn = () => { setBuchungenTargetId(null); writeJourneyExtra('rueckgabe-erfassen', 'target:buchungen', null); setGeraeteTargetId(null); writeJourneyExtra('rueckgabe-erfassen', 'target:geraete', null); mirrorRecordParam(null); };
+  const forgetOwnRef = useRef(forgetOwn);
+  forgetOwnRef.current = forgetOwn;
+  useEffect(() => {
+    const heard = (e: Event) => { if ((e as CustomEvent<string | null>).detail === 'rueckgabe-erfassen') forgetOwnRef.current(); };
+    window.addEventListener(JOURNEY_RESET_EVENT, heard);
+    return () => window.removeEventListener(JOURNEY_RESET_EVENT, heard);
+  }, []);
+  const reset = () => { formList.forEach(f => f.reset()); submit.reset(); };
 
   /** The counter-action of the changed record — `undo={flow.undo}` on <SuccessStep> (PV-15). */
   const flowUndo = buchungenTargetId

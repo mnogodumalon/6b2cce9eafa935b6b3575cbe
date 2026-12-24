@@ -32,6 +32,7 @@ import { t, tp } from '@/i18n';
 import { byId, routeHash } from '@/lib/host';
 import {
   DRAFT_CLEARED_EVENT,
+  JOURNEY_RESET_EVENT,
   clearJourneyDraft,
   readJourneyDraft,
   claimJourneyDraft,
@@ -567,6 +568,8 @@ export function IntentWizardShell({
   const discardDraft = () => {
     if (draftKey) clearJourneyDraft(draftKey);
     forms?.forEach(f => f.reset());
+    // the runner's sent steps, the hook's targets and list entries belong to the discarded journey too
+    if (draftKey) window.dispatchEvent(new CustomEvent(JOURNEY_RESET_EVENT, { detail: draftKey }));
     setDraftInfo(null);
     setReturnTo(null);
     // NOT setStarted(false): the start screen shows once, then behind the

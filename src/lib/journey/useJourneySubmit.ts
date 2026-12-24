@@ -17,7 +17,7 @@
  * list or a half-written journey. The draft is cleared at that moment.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { clearJourneyDraft, journeyDraftClaimed, readJourneyExtra, writeJourneyExtra } from './draft';
+import { JOURNEY_RESET_EVENT, clearJourneyDraft, journeyDraftClaimed, readJourneyExtra, writeJourneyExtra } from './draft';
 import { isEmptyValue, labelOf } from './rules';
 import { tx } from '@/i18n';
 import { JourneyPortError, canUpdate, type JourneyPort, type JourneyRecord } from './port';
@@ -137,6 +137,40 @@ export interface JourneySubmitOptions {
   onSuccess?: (result: JourneyResult) => void;
 }
 
+/** A sentence that refuses the send — nothing was written; the person's input stays. */
+function refuse(text: string): Error {
+  const err = new Error(text);
+  err.name = 'JourneyRefused';
+  return err;
+}
+
+/**
+ * Before the FIRST write: every step that changes a record must know which one.
+ * A plan that created a return, changed the booking and only then found out the
+ * device had no id left the data half written (production, 24.12.2026 — a
+ * resumed draft had lost the second target). An id that comes from an earlier
+ * step of the same run (`ctx => ctx.done.x.id`) is not there yet and is no
+ * fault: the probe stands in for the steps that have not run.
+ */
+function stepWithoutTarget(steps: PlanStep[], ctx: PlanContext, completed: Set<string>): PlanStep | null {
+  const probeFields = new Proxy({}, { get: () => 'probe' }) as Record<string, unknown>;
+  const pending = new Set(steps.filter(s => !completed.has(s.key)).map(s => s.key));
+  const probe: PlanContext = {
+    port: ctx.port,
+    done: new Proxy(ctx.done, {
+      get: (done, key) => (typeof key === 'string' && !(key in done) && pending.has(key)
+        ? { id: 'probe', fields: probeFields, createdAt: null }
+        : (done as Record<string | symbol, JourneyRecord>)[key]),
+    }),
+  };
+  for (const step of steps) {
+    if (completed.has(step.key) || step.updates === undefined) continue;
+    const id = typeof step.updates === 'function' ? step.updates(probe) : step.updates;
+    if (!id) return step;
+  }
+  return null;
+}
+
 async function createFromStep(step: PlanStep, ctx: PlanContext): Promise<JourneyRecord> {
   if (!step.entity) {
     throw new JourneyPortError(`Plan step '${step.key}' has neither 'entity' nor 'run'.`);
@@ -178,6 +212,8 @@ export function useJourneySubmit(
 ): JourneySubmit {
   const doneRef = useRef<Record<string, JourneyRecord>>({});
   const completedRef = useRef<Set<string>>(new Set());
+  // the steps that really CREATED a record (not: whose shape says „create“) — the success heading reads it
+  const createdRef = useRef<Set<string>>(new Set());
   const busyRef = useRef(false);
   const rowsRef = useRef<SummaryItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -202,16 +238,19 @@ export function useJourneySubmit(
   const persistDone = () => {
     const dk = optionsRef.current.draftKey;
     if (!dk) return;
-    const done = Object.keys(doneRef.current).length ? { done: doneRef.current, completed: [...completedRef.current] } : null;
+    const done = Object.keys(doneRef.current).length ? { done: doneRef.current, completed: [...completedRef.current], created: [...createdRef.current] } : null;
     writeJourneyExtra(dk, SUBMIT_KEY, done);
   };
   useEffect(() => {
     const dk = optionsRef.current.draftKey;
     if (!dk) return;
-    const saved = readJourneyExtra<{ done: Record<string, JourneyRecord>; completed: string[] }>(dk, SUBMIT_KEY);
+    const saved = readJourneyExtra<{ done: Record<string, JourneyRecord>; completed: string[]; created?: string[] }>(dk, SUBMIT_KEY);
     if (!saved || !saved.done || typeof saved.done !== 'object') return;
     doneRef.current = { ...saved.done };
     completedRef.current = new Set(Array.isArray(saved.completed) ? saved.completed : Object.keys(saved.done));
+    // a draft saved before the runner kept this list: the step's shape is all there is to go by
+    createdRef.current = new Set(Array.isArray(saved.created) ? saved.created
+      : planRef.current.filter(st => saved.done[st.key] && !st.run && st.updates === undefined).map(st => st.key));
     setStatus(Object.fromEntries([...completedRef.current].map(k => [k, 'done' as PlanStepStatus])));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount
   }, []);
@@ -273,10 +312,14 @@ export function useJourneySubmit(
       if (refusal && typeof navigator !== 'undefined' && navigator.onLine === false) {
         throw new TypeError('Failed to fetch (offline during the check)');
       }
-      if (refusal) {
-        const err = new Error(refusal);
-        err.name = 'JourneyRefused';
-        throw err;
+      if (refusal) throw refuse(refusal);
+      // A plan with nothing in it writes nothing — and that is not „Gespeichert“ (production,
+      // 24.12.2026: a list flow without a single entry ended on the success card, no request sent).
+      if (steps.length === 0) throw refuse(tx('Es gibt noch nichts zu speichern. Bitte gib zuerst etwas ein.'));
+      const blind = stepWithoutTarget(steps, ctx, completedRef.current);
+      if (blind) {
+        console.error(`[journey] plan step '${blind.key}' updates a record but has no id — nothing was sent`);
+        throw Object.assign(refuse(tx('Es fehlt noch eine Auswahl: {what}. Bitte wähle sie aus, dann wird gespeichert.', { what: blind.label ?? blind.key })), { stepKey: blind.key });
       }
       for (const step of steps) {
         if (completedRef.current.has(step.key)) continue;
@@ -288,6 +331,7 @@ export function useJourneySubmit(
         setStepStatus(step.key, 'running');
         const record = normalizeRecord(step.run ? await step.run(ctx) : await createFromStep(step, ctx));
         if (record) doneRef.current[step.key] = record;
+        if (record && !step.run && step.updates === undefined) createdRef.current.add(step.key);
         completedRef.current.add(step.key);
         setStepStatus(step.key, 'done');
         persistDone();
@@ -298,14 +342,15 @@ export function useJourneySubmit(
       // without a reference (live: "The plan produced no record" over two green
       // ticks). run() may return the touched record to get a reference anyway.
       const primary = (primaryStep ? doneRef.current[primaryStep.key] : undefined) ?? { id: '', fields: {}, createdAt: null };
-      const out: JourneyResult = { primary, entity: primaryStep?.entity, records: { ...doneRef.current }, created: primaryStep ? stepVerb(primaryStep) === 'create' : true, summary: rowsRef.current };
+      const out: JourneyResult = { primary, entity: primaryStep?.entity, records: { ...doneRef.current }, created: primaryStep ? (primaryStep.run ? stepVerb(primaryStep) === 'create' && !!doneRef.current[primaryStep.key] : createdRef.current.has(primaryStep.key)) : false, summary: rowsRef.current };
       if (optionsRef.current.draftKey) clearJourneyDraft(optionsRef.current.draftKey);
       limitedN.current = 0;
       setResult(out);
       optionsRef.current.onSuccess?.(out);
       return out;
     } catch (e) {
-      const failingStep = steps.find(s => !completedRef.current.has(s.key));
+      const named = (e as { stepKey?: string } | null)?.stepKey;
+      const failingStep = (named ? steps.find(s => s.key === named) : undefined) ?? steps.find(s => !completedRef.current.has(s.key));
       const err = readable(e instanceof Error ? e : new Error(String(e)), failingStep?.entity);
       // no network: the browser says so, or fetch rejected without an answer — raw (TypeError) or
       // wrapped by the public client (SubmitFailedError „Failed to fetch“, EF-22); a refusal is no outage
@@ -351,10 +396,11 @@ export function useJourneySubmit(
     rowsRef.current = rows;
   }, []);
 
-  const reset = useCallback(() => {
+  const forget = useCallback(() => {
     rowsRef.current = [];
     doneRef.current = {};
     completedRef.current = new Set();
+    createdRef.current = new Set();
     if (optionsRef.current.draftKey) {
       writeJourneyExtra(optionsRef.current.draftKey, SUBMIT_KEY, null);
       writeJourneyExtra(optionsRef.current.draftKey, FORMS_KEY, null);
@@ -369,6 +415,23 @@ export function useJourneySubmit(
     setLimitedUntil(null);
     limitedN.current = 0;
   }, []);
+  // „Verwerfen“ in the shell and „Weitere anlegen“ on the success card end THIS journey: what it
+  // already sent must not count for the next one (production, 24.12.2026: after a discard the next
+  // run skipped the create and the first update as „done“, sent one PATCH and said „angelegt“).
+  // One event for everybody who keeps journey state — the runner, the flow hook.
+  const reset = useCallback(() => {
+    forget();
+    const dk = optionsRef.current.draftKey;
+    try { window.dispatchEvent(new CustomEvent(JOURNEY_RESET_EVENT, { detail: dk ?? null })); } catch { /* no window */ }
+  }, [forget]);
+  useEffect(() => {
+    const heard = (e: Event) => {
+      const dk = optionsRef.current.draftKey;
+      if (dk && (e as CustomEvent<string | null>).detail === dk) forget();
+    };
+    window.addEventListener(JOURNEY_RESET_EVENT, heard);
+    return () => window.removeEventListener(JOURNEY_RESET_EVENT, heard);
+  }, [forget]);
 
   return {
     run,
@@ -392,6 +455,14 @@ export function useJourneySubmit(
 /** The platform's refusal of a field („field validation failed“, live 03.12.2026) as a sentence a
  *  visitor reads: which field is missing or not allowed, by its label. The raw text stays as `detail`. */
 function readable(err: Error, entity: EntityKey | string | undefined): Error {
+  // a fault in the plan's wiring is written for whoever builds the page — the person gets a sentence, the log the text
+  if (err.name === 'JourneyPortError') {
+    console.error(`[journey] ${err.message}`);
+    const out = new Error(tx('Das konnte nicht gespeichert werden – der Ablauf selbst hat einen Fehler. Bitte melde das.'));
+    out.name = 'JourneyPortError';
+    Object.assign(out, { detail: err.message });
+    return out;
+  }
   if (err.name !== 'FieldValidationError') return err;
   const f = err as Error & { missingFields?: string[]; unallowedFields?: string[]; detail?: string };
   const names = (keys: string[] = []) => keys.map(k => `„${entity ? labelOf(entity as EntityKey, k) : k}“`).join(', ');

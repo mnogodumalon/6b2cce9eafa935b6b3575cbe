@@ -94,7 +94,7 @@ export interface EntityInfo {
  *  `record` — an applookup → EntitySelectStep with search, never a raw id field
  *  `stock`  — a quantity that has a stock/capacity counterpart → show it, warn on overshoot */
 export type Shape =
-  | { kind: 'range'; from: string; to: string }
+  | { kind: 'range'; from: string; to: string; /** the names differ only in their from/to word: every form refuses an end before its start */ paired?: boolean }
   | { kind: 'choice'; field: string; count: number }
   | { kind: 'record'; field: string; targetEntity?: EntityKey }
   | { kind: 'stock'; field: string };
@@ -502,7 +502,8 @@ export const SHAPES: Record<EntityKey, Shape[]> = {
     {
       "kind": "range",
       "from": "von",
-      "to": "bis"
+      "to": "bis",
+      "paired": true
     },
     {
       "kind": "choice",

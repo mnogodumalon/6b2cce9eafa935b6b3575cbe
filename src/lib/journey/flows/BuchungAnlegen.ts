@@ -1,7 +1,7 @@
 /**
  * useBuchungAnlegenFlow — the plumbing of the flow « Buchung anlegen », generated from the plan.
  *
- * Writes `buchungen`: asks `kunde`, `geraet`, `von`, `bis`, `lieferung`; sets `status` itself.
+ * Writes `buchungen`: asks `bis`, `von`, `kunde`, `geraet`, `lieferung`; sets `status` itself.
  * The hook OWNS: the form(s) with exactly these fields and the plan's required
  * ingredients, one record search per picked field (columns and filter from
  * the plan), and the submit plan with its fixed and derived values. A page
@@ -16,14 +16,14 @@
  *   messages  the sentence for an empty required field, per field
  *
  *   const flow = useBuchungAnlegenFlow({
- *     steps: { kunde: 1, geraet: 2, von: 3, bis: 3, lieferung: 3 },
+ *     steps: { kunde: 1, geraet: 2, bis: 3, von: 3, lieferung: 3 },
  *     items: { kunde: r => ({ id: r.id, title: fieldText(r, 'firma') }) },
  *   });
  *   <IntentWizardShell forms={flow.forms} draftKey={flow.draftKey} …>
  *     <EntitySelectStep {...flow.picks.kunde.select} {...flow.pick('kunde')} />
  *     <EntitySelectStep {...flow.picks.geraet.select} {...flow.pick('geraet')} />
- *     <Bound form={flow.forms.buchungen} name="von" />
  *     <Bound form={flow.forms.buchungen} name="bis" />
+ *     <Bound form={flow.forms.buchungen} name="von" />
  *     <Bound form={flow.forms.buchungen} name="lieferung" />
  *     <StepNav onNext={() => flow.validateStep(n)} />
  *     {!flow.submit.done && <SummaryStep forms={flow.formList} submit={flow.submit} />}
@@ -32,7 +32,7 @@
  */
 import { replaceRoute, routeHash } from '@/lib/host';
 import { useEffect, useRef, useState } from 'react';
-import { readJourneyExtra, writeJourneyExtra } from '@/lib/journey/draft';
+import { JOURNEY_RESET_EVENT, readJourneyExtra, writeJourneyExtra } from '@/lib/journey/draft';
 import { DOOR_PARENTS, nounOne } from '@/config/plan';
 import { syncDoorsAfterWrite } from '@/lib/publicDoors';
 import {
@@ -65,7 +65,8 @@ export interface BuchungAnlegenFlowOptions {
     geraet?: (record: JourneyRecord, ctx: RefContext) => SelectItemLike;
   };
   /** A page-side narrowing per pick, on top of the plan's filter (J-3): the
-   *  questions of the picked event, the open ones — `r => fieldRef(r, 'veranstaltung') === eventId`. */
+   *  questions of the picked event, the open ones — `r => fieldRef(r, 'veranstaltung') === eventId`.
+   *  It may read the page's state: the loaded records are narrowed again on every render. */
   where?: {
     kunde?: (record: JourneyRecord) => boolean;
     geraet?: (record: JourneyRecord) => boolean;
@@ -111,12 +112,12 @@ function hasValues(form: StepForm, keys: readonly string[] = form.keys): boolean
 export function useBuchungAnlegenFlow(options: BuchungAnlegenFlowOptions = {}) {
   const steps = { ...DEFAULT_STEPS, ...(options.steps ?? {}) } as Record<string, number>;
   const buchungen = useStepForm('buchungen', {
-    fields: ["kunde", "geraet", "von", "bis", "lieferung"],
-    steps: only(steps, ["kunde", "geraet", "von", "bis", "lieferung"]) as Record<string, number>,
+    fields: ["bis", "von", "kunde", "geraet", "lieferung"],
+    steps: only(steps, ["bis", "von", "kunde", "geraet", "lieferung"]) as Record<string, number>,
     // the plan builds a value from these — required here, whatever the app's base view says
     required: { bis: true, geraet: true, von: true },
-    initial: only(options.initial as FormValues | undefined, ["kunde", "geraet", "von", "bis", "lieferung"]),
-    messages: only(options.messages as Record<string, string> | undefined, ["kunde", "geraet", "von", "bis", "lieferung"]),
+    initial: only(options.initial as FormValues | undefined, ["bis", "von", "kunde", "geraet", "lieferung"]),
+    messages: only(options.messages as Record<string, string> | undefined, ["bis", "von", "kunde", "geraet", "lieferung"]),
   });
   const forms: BuchungAnlegenForms = { buchungen };
   // the editor of a list is not a record of its own: the review and the success
@@ -203,8 +204,8 @@ export function useBuchungAnlegenFlow(options: BuchungAnlegenFlowOptions = {}) {
       if (kind === 'bool') return raw === 'true' || raw === '1' || raw === 'ja';
       return raw;
     };
-    { const v = linkedParams.get('von'); if (v !== null && isEmptyValue(buchungen.get('von'))) (buchungen.set as (k: string, v: unknown) => void)('von', coerce(buchungen, 'von', v)); }
     { const v = linkedParams.get('bis'); if (v !== null && isEmptyValue(buchungen.get('bis'))) (buchungen.set as (k: string, v: unknown) => void)('bis', coerce(buchungen, 'bis', v)); }
+    { const v = linkedParams.get('von'); if (v !== null && isEmptyValue(buchungen.get('von'))) (buchungen.set as (k: string, v: unknown) => void)('von', coerce(buchungen, 'von', v)); }
     { const v = linkedParams.get('lieferung'); if (v !== null && isEmptyValue(buchungen.get('lieferung'))) (buchungen.set as (k: string, v: unknown) => void)('lieferung', coerce(buchungen, 'lieferung', v)); }
     {
       const cur = forms.buchungen.get('kunde');
@@ -261,7 +262,19 @@ export function useBuchungAnlegenFlow(options: BuchungAnlegenFlowOptions = {}) {
   /** Validate every field the wizard asks in step `n` — for StepNav.onNext. */
   const validateStep = (n: number): boolean =>
     formList.every(f => f.validate(f.keys.filter(k => steps[k] === n)));
-  const reset = () => { submit.reset(); formList.forEach(f => f.reset()); };
+  // What this hook keeps of ONE journey besides the forms: the records it changes, the list entries.
+  // It ends with the journey — on `reset()`, on „Verwerfen“ in the shell, on „Weitere anlegen“ on the
+  // success card (the runner tells: JOURNEY_RESET_EVENT). Left behind, the next run changed the record
+  // of the last one (24.12.2026).
+  const forgetOwn = () => { };
+  const forgetOwnRef = useRef(forgetOwn);
+  forgetOwnRef.current = forgetOwn;
+  useEffect(() => {
+    const heard = (e: Event) => { if ((e as CustomEvent<string | null>).detail === 'buchung-anlegen') forgetOwnRef.current(); };
+    window.addEventListener(JOURNEY_RESET_EVENT, heard);
+    return () => window.removeEventListener(JOURNEY_RESET_EVENT, heard);
+  }, []);
+  const reset = () => { formList.forEach(f => f.reset()); submit.reset(); };
 
   return {
     slug: 'buchung-anlegen' as const,

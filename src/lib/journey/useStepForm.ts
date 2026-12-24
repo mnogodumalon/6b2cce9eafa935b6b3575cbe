@@ -26,7 +26,7 @@ import { t, tp } from '@/i18n';
 import { rangeIsFree } from '@/components/blocks/AvailabilityRangePicker';
 import { formatFieldValue, formatRange, type RangeUnit } from './format';
 import { isUploadValue } from './upload';
-import { FIELD_RULES, isEmptyValue, isUnfilled, labelOf, optionsOf, type EntityKey, type FieldRule, type RecordFieldKey } from './rules';
+import { FIELD_RULES, SHAPES, isEmptyValue, isUnfilled, labelOf, optionsOf, type EntityKey, type FieldRule, type RecordFieldKey } from './rules';
 import { requiredMessage } from './messages';
 import { occupancyRuleOf } from './occupancy';
 import { isHiddenByPolicy, policyRequired } from './policy';
@@ -545,9 +545,19 @@ export function useStepForm<E extends EntityKey>(entity: E, options: StepFormOpt
           const nights = Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
           const min = asTo.opts.minNights ?? 1;
           if (nights < min) return rangeUnitOf(asTo.opts) === 'nights' ? tp('v_min_nights', min, { n: min }) : tp('v_min_days', min + 1, { n: min + 1 });
-          if (asTo.opts.blocked && asTo.opts.blocked.length && !rangeIsFree(a, b, asTo.opts.blocked)) {
+          if (asTo.opts.blocked && asTo.opts.blocked.length && !rangeIsFree(a, b, asTo.opts.blocked, rangeUnitOf(asTo.opts) === 'days' ? 'days' : 'nights')) {
             return t('v_range_blocked');
           }
+        }
+      } else {
+        // Two date fields that are one period by their names, asked as two plain fields (no range
+        // picker): an end BEFORE its start is never an answer (production, 24.12.2026: an event from
+        // 31.12. 19:00 to 30.12. 09:00 was saved). With a time on both, the time counts.
+        const pair = (SHAPES[entity] ?? []).find(s => s.kind === 'range' && s.paired && s.to === key);
+        const from = pair && pair.kind === 'range' && keys.includes(pair.from as never) ? vals[pair.from] : undefined;
+        if (pair && pair.kind === 'range' && !isEmptyValue(from)) {
+          const n = rule?.kind === 'datetime' && rules[pair.from]?.kind === 'datetime' ? 16 : 10;
+          if (String(v).slice(0, n) < String(from).slice(0, n)) return t('v_range_order', { from: labelOf(entity, pair.from), to: label });
         }
       }
       return undefined;

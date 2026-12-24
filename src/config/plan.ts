@@ -51,25 +51,25 @@ export const PLAN_SUMMARY = "Verwaltung für einen Baumaschinen-Verleih: Geräte
  *  names ONE record, so it reads the singular (J-6, 03.11.2026: „Auswertungen:
  *  Sommerfest“ for one record); the app label is the list's plural. */
 export const NOUNS: Record<string, { one: string; many: string }> = {
-  "geraete": {
-    "one": "Gerät",
-    "many": "Geräte"
-  },
   "kunden": {
     "one": "Kunde",
     "many": "Kunden"
+  },
+  "geraete": {
+    "one": "Gerät",
+    "many": "Geräte"
   },
   "buchungen": {
     "one": "Buchung",
     "many": "Buchungen"
   },
-  "rueckgaben": {
-    "one": "Rückgabe",
-    "many": "Rückgaben"
-  },
   "wartungen": {
     "one": "Wartung",
     "many": "Wartungen"
+  },
+  "rueckgaben": {
+    "one": "Rückgabe",
+    "many": "Rückgaben"
   }
 };
 

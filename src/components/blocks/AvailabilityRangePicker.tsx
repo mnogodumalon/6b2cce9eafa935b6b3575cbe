@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   addDays,
   addMonths,
@@ -51,13 +51,26 @@ export function isNightBlocked(dayIso: string, blocked: AvailabilityRange[]): bo
   });
 }
 
-/** Every night of [fromIso, toIso) is free. Use this as the submit-time
+/**
+ * unit 'days' (a rental, a leave — no night between the days): a range takes its LAST day too. The
+ * ranges come in the night convention (end exclusive); read by the day, each one ends a day later.
+ * Without this 'days' only changed the words: a machine booked 25.–27. could be booked again
+ * from the 27. (production, 24.12.2026 — two bars on the same day).
+ */
+export function throughLastDay(blocked: AvailabilityRange[]): AvailabilityRange[] {
+  return blocked.map(r => (r.start ? { ...r, end: format(addDays(parseISO(r.end ?? r.start), 1), DATE_FMT) } : r));
+}
+
+/** Every night of [fromIso, toIso) is free — with unit 'days' every day of [fromIso, toIso]. Use this as the submit-time
  *  revalidation of what the picker already prevents interactively — the
  *  listed availability can go stale between page load and submit. */
-export function rangeIsFree(fromIso: string, toIso: string, blocked: AvailabilityRange[]): boolean {
+export function rangeIsFree(fromIso: string, toIso: string, blocked: AvailabilityRange[], unit: 'nights' | 'days' = 'nights'): boolean {
   if (!(fromIso < toIso)) return false;
-  for (let d = parseISO(fromIso); format(d, DATE_FMT) < toIso; d = addDays(d, 1)) {
-    if (isNightBlocked(format(d, DATE_FMT), blocked)) return false;
+  // unit 'days': the last day is taken too — of the ranges that block and of the one that asks
+  const taken = unit === 'days' ? throughLastDay(blocked) : blocked;
+  const until = unit === 'days' ? format(addDays(parseISO(toIso), 1), DATE_FMT) : toIso;
+  for (let d = parseISO(fromIso); format(d, DATE_FMT) < until; d = addDays(d, 1)) {
+    if (isNightBlocked(format(d, DATE_FMT), taken)) return false;
   }
   return true;
 }
@@ -89,8 +102,8 @@ interface AvailabilityRangePickerProps {
 }
 
 export function AvailabilityRangePicker({
-  blocked,
-  full = [],
+  blocked: blockedIn,
+  full: fullIn = [],
   value,
   onChange,
   minNights = 1,
@@ -101,6 +114,11 @@ export function AvailabilityRangePicker({
   texts,
   id,
 }: AvailabilityRangePickerProps) {
+  // by the day, a range takes its last day too: the calendar shows it taken and no new range may end or start on it
+  const blocked = useMemo(() => (unit === 'days' ? throughLastDay(blockedIn) : blockedIn), [blockedIn, unit]);
+  const full = useMemo(() => (unit === 'days' ? throughLastDay(fullIn) : fullIn), [fullIn, unit]);
+  const spanFree = (from: string, to: string, taken: AvailabilityRange[]) =>
+    rangeIsFree(from, unit === 'days' ? format(addDays(parseISO(to), 1), DATE_FMT) : to, taken);
   const words = {
     pickStart: texts?.pickStart ?? (unit === 'days' ? t('arp_pick_start') : t('arp_pick_arrival')),
     pickEnd: texts?.pickEnd ?? (unit === 'days' ? t('arp_pick_end') : t('arp_pick_departure')),
@@ -122,7 +140,7 @@ export function AvailabilityRangePicker({
   }, [value.from]);
   const [hint, setHint] = useState<string | null>(null);
   // a chosen stay that touches a full night goes onto the waiting list — said, never refused
-  const waiting = Boolean(full.length && value.from && value.to && !rangeIsFree(value.from, value.to, full));
+  const waiting = Boolean(full.length && value.from && value.to && !spanFree(value.from, value.to, full));
 
   const selectingDeparture = Boolean(value.from && !value.to);
   const nights = value.from && value.to
@@ -133,7 +151,7 @@ export function AvailabilityRangePicker({
     if (disablePast && iso < todayIso) return;
     // Second click: try to complete the range.
     if (selectingDeparture && value.from && iso > value.from) {
-      if (rangeIsFree(value.from, iso, blocked)) {
+      if (spanFree(value.from, iso, blocked)) {
         const n = differenceInCalendarDays(parseISO(iso), parseISO(value.from));
         if (n < minNights) {
           setHint(words.minHint);

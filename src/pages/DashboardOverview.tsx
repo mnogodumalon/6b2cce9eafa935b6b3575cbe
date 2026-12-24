@@ -195,7 +195,9 @@ export default function DashboardOverview({ data }: { data: DashboardData }) {
   const pickups = enrichedBuchungen.filter(b => lookupKey(b.fields.status) === 'bestaetigt' && (b.fields.von ?? '').slice(0, 10) === todayKey);
   let context: string;
   if (overdue.length > 0) {
-    context = tx`${namen(overdue.map(b => b.kundeName))} ${overdue.length === 1 ? 'hat' : 'haben'} noch Geräte — ${countOf('buchungen', overdue.length, appLabel('buchungen'))} überfällig.`;
+    context = overdue.length === 1
+      ? tx`${namen(overdue.map(b => b.kundeName))} hat noch Geräte — ${countOf('buchungen', overdue.length, appLabel('buchungen'))} überfällig.`
+      : tx`${namen(overdue.map(b => b.kundeName))} haben noch Geräte — ${countOf('buchungen', overdue.length, appLabel('buchungen'))} überfällig.`;
   } else if (pickups.length > 0) {
     context = tx`Heute holt ${namen(pickups.map(b => b.kundeName))} ab.`;
   } else if (toConfirm.length > 0) {

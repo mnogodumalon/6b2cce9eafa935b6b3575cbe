@@ -23,6 +23,8 @@ export interface ListEntriesList {
   entries: { id: string; rows: SummaryItem[] }[];
   count: number;
   label: string;
+  /** „Weiter“ was pressed without an entry (the hook sets it). */
+  missing?: boolean;
   add(): boolean;
   remove(id: string): void;
   edit(id: string): void;
@@ -63,7 +65,9 @@ export function ListEntries({ list, children, addLabel }: ListEntriesProps) {
           ))}
         </ol>
       ) : (
-        <p className="text-sm text-muted-foreground">{t('le_empty')}</p>
+        list.missing
+          ? <p role="alert" className="text-sm font-medium text-destructive">{t('le_need_one')}</p>
+          : <p className="text-sm text-muted-foreground">{t('le_empty')}</p>
       )}
     </div>
   );

@@ -204,10 +204,14 @@ export function useRecordSearch<E extends EntityKey, T extends SelectItemLike>(
       console.warn(`useRecordSearch: could not read '${rule.entity}.${rule.field}' — taken '${entity}' records stay listed:`, e);
     }
   }, [port, entity, includeTaken, claim]);
-  const keep = (rows: JourneyRecord[]) => {
-    const free = taken.current.size ? rows.filter(r => !taken.current.has(r.id)) : rows;
-    return whereRef.current ? free.filter(whereRef.current) : free;
-  };
+  const free = (rows: JourneyRecord[]) => (taken.current.size ? rows.filter(r => !taken.current.has(r.id)) : rows);
+  // a server search answers one page for one query: `where` as it stands at that moment
+  const keep = (rows: JourneyRecord[]) => (whereRef.current ? free(rows).filter(whereRef.current) : free(rows));
+  // The LOADED list keeps every row and `where` narrows it at render time (below): a predicate that
+  // reads the page's state — „the registrations of the event picked in step 1“ — was applied once,
+  // at load, when nothing was picked yet, and the step stayed empty for good (production, 24.12.2026).
+  const [whole, setWhole] = useState(false);
+  const adopted = useRef<Set<string>>(new Set());
   const fieldsKey = searchFields.join('|');
   const orderKey = (orderby ?? []).join('|');
 
@@ -293,7 +297,7 @@ export function useRecordSearch<E extends EntityKey, T extends SelectItemLike>(
         : { serverSearch: false as const };
       setServerSearch(strategy.serverSearch);
       await loadTaken();
-      const rows = keep(await port.list(entity, strategy.serverSearch ? { limit: strategy.limit, orderby, filter: activeFilter } : { orderby, filter: activeFilter }));
+      const rows = free(await port.list(entity, strategy.serverSearch ? { limit: strategy.limit, orderby, filter: activeFilter } : { orderby, filter: activeFilter }));
       rowsRef.current = rows;
       // Names BEFORE the list: `records`, `refLabel` and `labelOf` are
       // snapshots a page copies into its own state the moment `loading`
@@ -310,7 +314,9 @@ export function useRecordSearch<E extends EntityKey, T extends SelectItemLike>(
       // restriction after paging), so 3 counted minus 1 kept out read as
       // "2 von 3 angezeigt – Suche verfeinern" without any search (live).
       // Only a server-searched page is legitimately a sample of more.
-      if (count === null || filterBroken.current || !strategy.serverSearch) setTotalCount(mapped.length);
+      const all = count === null || filterBroken.current || !strategy.serverSearch;
+      setWhole(all);
+      if (all) setTotalCount(mapped.length);
     } catch (e) {
       if (filter && !filterBroken.current && isFilterRejection(e)) {
         filterBroken.current = true;
@@ -347,6 +353,7 @@ export function useRecordSearch<E extends EntityKey, T extends SelectItemLike>(
   // look like the create failed.
   const adopt = useCallback((record: JourneyRecord) => {
     const [item] = remember([record]);
+    adopted.current.add(record.id);
     rowsRef.current = [record, ...rowsRef.current.filter(r => r.id !== record.id)];
     setItems(prev => [item, ...prev.filter(i => i.id !== item.id)]);
     setTotalCount(prev => (prev === null ? prev : prev + 1));
@@ -358,13 +365,23 @@ export function useRecordSearch<E extends EntityKey, T extends SelectItemLike>(
   const searchId = useId();
   useEffect(() => { reportReadFailure(searchId, error ? String(entity) : null); }, [searchId, error, entity]);
   useEffect(() => () => reportReadFailure(searchId, null), [searchId]);
+  // `where` as the page states it NOW, over everything that is loaded; a record the person just
+  // created stays whatever it says. The array keeps its identity while the same records pass.
+  const passes = (i: T): boolean => {
+    if (!where || adopted.current.has(i.id)) return true;
+    const r = records.current.get(i.id);
+    return !r || where(r);
+  };
+  const shownKey = where ? items.filter(passes).map(i => i.id).join('|') : '';
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- shownKey stands in for the predicate
+  const shown = useMemo(() => (where ? items.filter(passes) : items), [items, shownKey]);
   const loaded = useMemo(
-    () => items.map(i => records.current.get(i.id)).filter((r): r is JourneyRecord => r !== undefined),
-    [items],
+    () => shown.map(i => records.current.get(i.id)).filter((r): r is JourneyRecord => r !== undefined),
+    [shown],
   );
 
   return {
-    select: { items, totalCount, onSearch, loading, error, entity, port, filtered, adopt },
+    select: { items: shown, totalCount: whole && where ? shown.length : totalCount, onSearch, loading, error, entity, port, filtered, adopt },
     records: loaded,
     labelOf: id => seen.current.get(id),
     refLabel,
