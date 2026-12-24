@@ -20,6 +20,7 @@
 import type { ComponentType } from 'react';
 
 // <custom:intent-imports>
+import { IconCalendarPlus, IconCircleCheck, IconTruckDelivery, IconTruckReturn, IconTool } from '@tabler/icons-react';
 // </custom:intent-imports>
 
 export interface IntentLink {
@@ -42,6 +43,11 @@ export interface IntentLink {
 
 export const INTENTS: IntentLink[] = [
   // <custom:intents>
+  { path: '/intents/buchung-anlegen', label: { de: 'Buchung anlegen', en: 'Create booking' }, icon: IconCalendarPlus, description: 'Kunde und Gerät wählen, Zeitraum festlegen und Buchung als angefragt erfassen' },
+  { path: '/intents/buchung-bestaetigen', label: { de: 'Buchung bestätigen', en: 'Confirm booking' }, icon: IconCircleCheck, description: 'Eine angefragte Buchung bestätigen oder stornieren' },
+  { path: '/intents/geraet-ausgeben', label: { de: 'Gerät ausgeben', en: 'Hand out device' }, icon: IconTruckDelivery, description: 'Bei Abholung die bestätigte Buchung auf abgeholt setzen' },
+  { path: '/intents/rueckgabe-erfassen', label: { de: 'Rückgabe erfassen', en: 'Record return' }, icon: IconTruckReturn, description: 'Rückgabe mit Zustand, Schäden, Foto und Nachzahlung erfassen' },
+  { path: '/intents/wartung-eintragen', label: { de: 'Wartung eintragen', en: 'Log maintenance' }, icon: IconTool, description: 'Wartung zu einem Gerät mit Art, Kosten und nächstem Termin erfassen' },
   // </custom:intents>
 ];
 
@@ -52,7 +58,7 @@ export const INTENTS: IntentLink[] = [
  * purpose — a scaffold update resets it to false (self-healing if Phase 2
  * never ran).
  */
-export const INTENTS_PENDING = true;
+export const INTENTS_PENDING = false;
 
 /**
  * When the Phase-1 bundle was deployed (ISO, set by the service together with
