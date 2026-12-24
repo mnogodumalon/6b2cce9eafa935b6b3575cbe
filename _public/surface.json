@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "pages": [
+    {
+      "slug": "mietanfrage",
+      "component": "Mietanfrage",
+      "title": "Mietanfrage",
+      "endpoints": [
+        {
+          "entity": "buchungen",
+          "op": "create",
+          "fields": [
+            "kunde",
+            "geraet",
+            "von",
+            "bis"
+          ]
+        },
+        {
+          "entity": "kunden",
+          "op": "create",
+          "fields": [
+            "firma",
+            "ansprechpartner_vorname",
+            "ansprechpartner_nachname",
+            "email",
+            "telefon"
+          ]
+        },
+        {
+          "entity": "geraete",
+          "op": "list",
+          "fields": [
+            "bezeichnung",
+            "kategorie",
+            "tagespreis",
+            "foto",
+            "zustand"
+          ],
+          "scope": "r.v_zustand == 'einsatzbereit'",
+          "scope_description": "zeigt nur Geräte mit Zustand einsatzbereit",
+          "max_records": 200
+        },
+        {
+          "entity": "buchungen",
+          "op": "list",
+          "fields": [
+            "geraet",
+            "von",
+            "bis",
+            "status"
+          ],
+          "scope": "r.v_status not in ['storniert', 'zurueckgegeben']",
+          "scope_description": "zeigt nur Buchungen, die nicht storniert oder zurückgegeben sind (Belegung der Geräte)",
+          "max_records": 500
+        }
+      ]
+    }
+  ]
+}
