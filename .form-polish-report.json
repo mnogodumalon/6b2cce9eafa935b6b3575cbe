@@ -1,0 +1,46 @@
+{
+  "entities": {
+    "Geräte": {
+      "placeholders_set": 4,
+      "defaults_keys": [
+        "zustand"
+      ],
+      "computed_keys": [],
+      "reason": "Keine Formel, da Geräte reine Stammdaten ohne Datumspaar oder Mengenfeld sind und Preise hier nur erfasst werden."
+    },
+    "Kunden": {
+      "placeholders_set": 8,
+      "defaults_keys": [],
+      "computed_keys": [],
+      "reason": "Kunden sind reine Stammdaten ohne numerische Felder oder Datumspaare, daher keine Formeln und Standardwerte."
+    },
+    "Buchungen": {
+      "placeholders_set": 5,
+      "defaults_keys": [
+        "von",
+        "bis",
+        "status"
+      ],
+      "computed_keys": [
+        "_buchung_dauer_tage"
+      ],
+      "reason": "Gesamtpreis ergibt sich aus der Mietdauer in Tagen mal dem Tagespreis des Geräts, und die Dauer wird zusätzlich für die Zusammenfassung berechnet."
+    },
+    "Rückgaben": {
+      "placeholders_set": 4,
+      "defaults_keys": [
+        "rueckgabedatum"
+      ],
+      "computed_keys": [],
+      "reason": "Keine Formel, da die Nachzahlung von Schäden abhängt und nicht aus dem Gesamtpreis der Buchung ohne Fallunterscheidung berechenbar ist."
+    },
+    "Wartungen": {
+      "placeholders_set": 5,
+      "defaults_keys": [
+        "datum"
+      ],
+      "computed_keys": [],
+      "reason": "Keine Formel, da Kosten der Wartung eine freie Eingabe sind und Tagespreis und Kaution des Geräts keine Wartungskosten darstellen."
+    }
+  }
+}

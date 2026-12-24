@@ -1,0 +1,38 @@
+{
+  "GeraeteDialog.tsx": {
+    "bezeichnung": "z. B. Minibagger 1,8 t",
+    "seriennummer": "z. B. SN-2026-0042",
+    "tagespreis": "z. B. 89,00",
+    "kaution": "z. B. 500,00"
+  },
+  "KundenDialog.tsx": {
+    "firma": "z. B. Mustermann Bau GmbH",
+    "ansprechpartner_vorname": "z. B. Anna",
+    "ansprechpartner_nachname": "z. B. Schmidt",
+    "email": "z. B. info@mustermann-bau.de",
+    "strasse": "z. B. Hauptstraße",
+    "hausnummer": "z. B. 12a",
+    "plz": "z. B. 80331",
+    "ort": "z. B. München"
+  },
+  "BuchungenDialog.tsx": {
+    "kunde": "Welcher Kunde?",
+    "geraet": "Welches Gerät?",
+    "von": "Wann beginnt die Miete?",
+    "bis": "Wann endet die Miete?",
+    "gesamtpreis": "z. B. 450"
+  },
+  "RueckgabenDialog.tsx": {
+    "buchung": "Welche Buchung?",
+    "rueckgabedatum": "Wann wurde zurückgegeben?",
+    "schaeden": "Welche Schäden liegen vor?",
+    "nachzahlung": "z. B. 150"
+  },
+  "WartungenDialog.tsx": {
+    "geraet": "Welches Gerät?",
+    "datum": "Wann wurde gewartet?",
+    "art": "z. B. Ölwechsel, Inspektion",
+    "kosten": "z. B. 250",
+    "naechster_termin": "Wann ist der nächste Termin?"
+  }
+}

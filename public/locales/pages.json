@@ -1,0 +1,43 @@
+{
+  "pages": {
+    "en": {
+      "Alles im Plan — keine Rückgabe überfällig.": "All on schedule — no returns overdue.",
+      "Alles pünktlich — keine Rückgabe überfällig.": "All on time — no returns overdue.",
+      "Ausgeben": "Issue",
+      "Bestätigen": "Confirm",
+      "Buchung anlegen": "Create booking",
+      "Buchung verschoben": "Booking rescheduled",
+      "Das Gerät ist in diesem Zeitraum schon an {0} vergeben.": "The equipment is already assigned to {0} during this period.",
+      "Dieser Statuswechsel ist hier nicht möglich.": "This status change is not possible here.",
+      "Gerät / Kunde": "Equipment / Customer",
+      "Heute": "Today",
+      "Heute holt {0} ab.": "{0} is picking up today.",
+      "Im Ablauf bestätigen": "Confirm in workflow",
+      "Karte": "Map",
+      "Keine Wartungstermine geplant.": "No maintenance appointments scheduled.",
+      "Keine offenen Anfragen.": "No open requests.",
+      "Monat": "Month",
+      "Rückgabe": "Return",
+      "Rückgabe erfassen": "Record return",
+      "Seit": "Since",
+      "Tafel": "Board",
+      "Umsatz": "Revenue",
+      "Umsatz je Monat": "Revenue per month",
+      "Verliehen": "Rented out",
+      "Warten": "Maintenance",
+      "Wartung in 14 Tagen: {0}": "Maintenance in 14 days: {0}",
+      "Wartungstermine": "Maintenance appointments",
+      "Zeitleiste": "Timeline",
+      "Zu bestätigen": "To confirm",
+      "in {0} Tagen": "in {0} days",
+      "ohne Stornierungen": "excluding cancellations",
+      "{0} Tage": "{0} days",
+      "{0} Tage überfällig": "{0} days overdue",
+      "{0} wartet auf eine Bestätigung.": "{0} is awaiting confirmation.",
+      "{0} {1} noch Geräte — {2} überfällig.": "{0} {1} still have equipment — {2} overdue.",
+      "Überfällig": "Overdue",
+      "Überfällige Rückgaben": "Overdue returns"
+    }
+  },
+  "v": 1
+}
